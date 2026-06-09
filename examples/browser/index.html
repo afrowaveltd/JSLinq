@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>JSLinq — Browser Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    h1 { border-bottom: 2px solid #444; padding-bottom: 0.3rem; }
+    pre { background: #f0f0f0; padding: 0.8rem; border-radius: 4px; overflow-x: auto; font-size: 0.9rem; }
+    .result { color: #006600; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>JSLinq Browser Demo</h1>
+  <p>Open the browser console to see live output, or check the results below.</p>
+
+  <h2>1. Filtering &amp; Projection</h2>
+  <pre>
+JSLinq.from([1, 2, 3, 4, 5])
+  .where(function(x) { return x > 2; })
+  .select(function(x) { return x * 10; })
+  .toArray();
+  </pre>
+  <p>Result: <span id="r1" class="result"></span></p>
+
+  <h2>2. Aggregation</h2>
+  <pre>
+JSLinq.from([10, 20, 30, 40]).sum();
+JSLinq.from([10, 20, 30, 40]).average();
+JSLinq.from([3, 1, 4, 2]).orderBy(function(x) { return x; }).toArray();
+  </pre>
+  <p>Sum: <span id="r2a" class="result"></span></p>
+  <p>Average: <span id="r2b" class="result"></span></p>
+  <p>Sorted: <span id="r2c" class="result"></span></p>
+
+  <h2>3. Pagination (skip + take)</h2>
+  <pre>
+JSLinq.range(1, 20).skip(5).take(5).toArray();
+  </pre>
+  <p>Result: <span id="r3" class="result"></span></p>
+
+  <h2>4. Grouping</h2>
+  <pre>
+var items = [
+  { cat: 'fruit', name: 'apple' },
+  { cat: 'fruit', name: 'banana' },
+  { cat: 'veg',   name: 'carrot' },
+];
+JSLinq.from(items).groupBy(function(x) { return x.cat; }).toArray();
+  </pre>
+  <p>Result (see console for group details): <span id="r4" class="result"></span></p>
+
+  <h2>5. Set Operations</h2>
+  <pre>
+JSLinq.from([1, 2, 3]).union([3, 4, 5]).toArray();
+JSLinq.from([1, 2, 3, 4]).intersect([3, 4, 5]).toArray();
+  </pre>
+  <p>Union: <span id="r5a" class="result"></span></p>
+  <p>Intersect: <span id="r5b" class="result"></span></p>
+
+  <script src="../../dist/compat/jslinq.js"></script>
+  <script>
+    // 1. Filtering & Projection
+    var r1 = JSLinq.from([1, 2, 3, 4, 5])
+      .where(function(x) { return x > 2; })
+      .select(function(x) { return x * 10; })
+      .toArray();
+    document.getElementById('r1').textContent = JSON.stringify(r1);
+    console.log('1. Filter + project:', r1);
+
+    // 2. Aggregation
+    var sum = JSLinq.from([10, 20, 30, 40]).sum();
+    var avg = JSLinq.from([10, 20, 30, 40]).average();
+    var sorted = JSLinq.from([3, 1, 4, 2]).orderBy(function(x) { return x; }).toArray();
+    document.getElementById('r2a').textContent = sum;
+    document.getElementById('r2b').textContent = avg;
+    document.getElementById('r2c').textContent = JSON.stringify(sorted);
+    console.log('2. Sum:', sum, 'Avg:', avg, 'Sorted:', sorted);
+
+    // 3. Pagination
+    var r3 = JSLinq.range(1, 20).skip(5).take(5).toArray();
+    document.getElementById('r3').textContent = JSON.stringify(r3);
+    console.log('3. Page 2:', r3);
+
+    // 4. Grouping
+    var items = [
+      { cat: 'fruit', name: 'apple' },
+      { cat: 'fruit', name: 'banana' },
+      { cat: 'veg',   name: 'carrot' },
+    ];
+    var groups = JSLinq.from(items).groupBy(function(x) { return x.cat; }).toArray();
+    groups.forEach(function(g) {
+      console.log('Group:', g.key, g.toArray().map(function(x) { return x.name; }));
+    });
+    document.getElementById('r4').textContent = groups.length + ' groups (see console)';
+
+    // 5. Set operations
+    var union = JSLinq.from([1, 2, 3]).union([3, 4, 5]).toArray();
+    var intersect = JSLinq.from([1, 2, 3, 4]).intersect([3, 4, 5]).toArray();
+    document.getElementById('r5a').textContent = JSON.stringify(union);
+    document.getElementById('r5b').textContent = JSON.stringify(intersect);
+    console.log('5. Union:', union, 'Intersect:', intersect);
+  </script>
+</body>
+</html>

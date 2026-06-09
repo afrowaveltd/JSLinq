@@ -1,0 +1,46 @@
+{
+  "name": "jslinq",
+  "version": "0.1.0",
+  "description": "A LINQ-like query library for JavaScript, inspired by .NET LINQ.",
+  "type": "module",
+  "main": "./dist/modern/index.js",
+  "module": "./dist/modern/index.js",
+  "types": "./dist/modern/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/modern/index.js"
+    }
+  },
+  "files": [
+    "dist/modern/",
+    "src/",
+    "Docs/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build:modern": "tsc",
+    "build:compat": "babel dist/modern --out-dir dist/compat --config-file ./babel.config.json && node scripts/bundle-compat.cjs",
+    "build": "npm run build:modern && npm run build:compat",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TODO/jslinq.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TODO/jslinq/issues"
+  },
+  "homepage": "https://github.com/TODO/jslinq#readme",
+  "keywords": ["linq", "query", "enumerable", "lazy", "iterable"],
+  "license": "MIT",
+  "devDependencies": {
+    "@babel/cli": "^7.24.0",
+    "@babel/core": "^7.24.0",
+    "@babel/preset-env": "^7.24.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.6.0"
+  }
+}
