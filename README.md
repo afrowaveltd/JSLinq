@@ -5,7 +5,7 @@ A LINQ-like query library for JavaScript, inspired by .NET LINQ.
 ## Installation
 
 ```bash
-npm install jslinq
+npm install @afrowave/jslinq
 ```
 
 ## Quick Start
@@ -13,7 +13,7 @@ npm install jslinq
 ### Modern (ESM)
 
 ```js
-import { JSLinq } from 'jslinq';
+import { JSLinq } from '@afrowave/jslinq';
 
 const result = JSLinq.from([1, 2, 3, 4, 5])
   .where(x => x > 2)
@@ -155,6 +155,26 @@ var result = JSLinq.from([1, 2, 3, 4, 5])
 | `toList()` | Alias for toArray (.NET LINQ compatibility) |
 | `toMap(keySelector, valueSelector)` | Converts to Map |
 | `defaultIfEmpty(default)` | Returns default if empty |
+
+## Browser compatibility tester
+
+After cloning the repository and running:
+
+```bash
+npm install
+npm run build
+```
+
+open:
+
+```text
+examples/compatibility/index.html
+```
+
+in the browser you want to test.
+
+The page runs small runtime checks against the generated browser bundle and reports
+which JSLinq methods work in that browser.
 
 ## Documentation
 

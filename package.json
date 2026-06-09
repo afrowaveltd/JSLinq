@@ -1,5 +1,5 @@
 {
-  "name": "jslinq",
+  "name": "@afrowave/jslinq",
   "version": "0.1.0",
   "description": "A LINQ-like query library for JavaScript, inspired by .NET LINQ.",
   "type": "module",
@@ -24,6 +24,7 @@
     "build": "npm run build:modern && npm run build:compat",
     "test": "vitest run",
     "test:watch": "vitest",
+    "smoke:compat": "npm run build && node scripts/smoke-compat.cjs",
     "prepublishOnly": "npm run build"
   },
   "repository": {

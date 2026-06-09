@@ -14,7 +14,10 @@ const outputPath = path.join(compatDir, 'jslinq.js');
 function extractModule(code) {
   // Remove import statements
   code = code.replace(/^import\s+.*?from\s+['"][^'"]*['"];?\s*$/gm, '');
-  // Remove export statements (keep the declarations)
+  // Remove re-export lines (export { ... } from '...' and export * from '...')
+  code = code.replace(/^export\s+\{[^}]*\}\s+from\s+['"][^'"]*['"];?\s*$/gm, '');
+  code = code.replace(/^export\s+\*\s+from\s+['"][^'"]*['"];?\s*$/gm, '');
+  // Remove export prefix from declarations (export var/const/let/function/class)
   code = code.replace(/^export\s+(default\s+)?/gm, '');
   return code.trim();
 }

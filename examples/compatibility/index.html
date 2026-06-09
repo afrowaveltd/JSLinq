@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSLinq Compatibility Tester</title>
+<style>
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    margin: 20px;
+    background: #f5f5f5;
+    color: #333;
+  }
+  h1 {
+    margin-bottom: 5px;
+  }
+  .info-box {
+    background: #e7f0ff;
+    border: 1px solid #a3c2f0;
+    padding: 10px 15px;
+    margin: 10px 0;
+    border-radius: 4px;
+    font-size: 14px;
+  }
+  .error-box {
+    background: #ffe7e7;
+    border: 1px solid #f0a3a3;
+    padding: 10px 15px;
+    margin: 10px 0;
+    border-radius: 4px;
+    color: #900;
+  }
+  .warn-box {
+    background: #fff7e7;
+    border: 1px solid #f0d0a3;
+    padding: 10px 15px;
+    margin: 10px 0;
+    border-radius: 4px;
+    color: #664400;
+  }
+  .summary-table {
+    border-collapse: collapse;
+    margin: 15px 0;
+    font-size: 14px;
+  }
+  .summary-table th, .summary-table td {
+    border: 1px solid #ccc;
+    padding: 6px 12px;
+    text-align: left;
+  }
+  .summary-table th {
+    background: #eee;
+  }
+  .results-table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 15px 0;
+    font-size: 13px;
+  }
+  .results-table th, .results-table td {
+    border: 1px solid #ccc;
+    padding: 4px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .results-table th {
+    background: #eee;
+    position: sticky;
+    top: 0;
+  }
+  .pass {
+    color: #1a7a1a;
+    font-weight: bold;
+  }
+  .fail {
+    color: #c00;
+    font-weight: bold;
+  }
+  .notes {
+    font-size: 12px;
+    color: #666;
+    max-width: 300px;
+    word-break: break-all;
+  }
+  code {
+    background: #e8e8e8;
+    padding: 1px 4px;
+    border-radius: 2px;
+    font-size: 90%;
+  }
+</style>
+</head>
+<body>
+
+<h1>JSLinq Compatibility Tester</h1>
+
+<div class="info-box">
+  <strong>Usage:</strong> This compatibility tester is for <strong>repository clones</strong>.
+  Run <code>npm install</code> and <code>npm run build</code> first,
+  then open <code>examples/compatibility/index.html</code> in the browser being tested.<br>
+  <strong>Note:</strong> Very old browsers may require polyfills for features such as
+  <code>Symbol</code>, iterables, <code>Map</code>, <code>Set</code>, and <code>Array.from</code>.
+</div>
+
+<div id="fatal-area"></div>
+<div id="env-area"></div>
+<div id="summary-area"></div>
+
+<table class="results-table" id="results-table">
+  <thead>
+    <tr>
+      <th>Method</th>
+      <th>Status</th>
+      <th>Expected</th>
+      <th>Actual</th>
+      <th>Notes</th>
+    </tr>
+  </thead>
+  <tbody id="results-body">
+  </tbody>
+</table>
+
+<script src="../../dist/compat/jslinq.js"></script>
+<script>
+(function() {
+  // ---- Helpers ----
+
+  function isArray(v) {
+    return Object.prototype.toString.call(v) === '[object Array]';
+  }
+
+  function deepEqual(a, b) {
+    if (a === b) return true;
+    if (a == null || b == null) return a !== b ? false : a === b;
+    if (typeof a !== typeof b) return false;
+
+    // Arrays
+    if (isArray(a) && isArray(b)) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!deepEqual(a[i], b[i])) return false;
+      }
+      return true;
+    }
+
+    // Maps (if available)
+    if (typeof Map !== 'undefined' && a instanceof Map && b instanceof Map) {
+      if (a.size !== b.size) return false;
+      var aEntries = [];
+      a.forEach(function(v, k) { aEntries.push([k, v]); });
+      var bEntries = [];
+      b.forEach(function(v, k) { bEntries.push([k, v]); });
+      aEntries.sort(function(x, y) { return x[0] < y[0] ? -1 : (x[0] > y[0] ? 1 : 0); });
+      bEntries.sort(function(x, y) { return x[0] < y[0] ? -1 : (x[0] > y[0] ? 1 : 0); });
+      return deepEqual(aEntries, bEntries);
+    }
+
+    // Plain objects
+    if (typeof a === 'object' && typeof b === 'object') {
+      var aKeys = [];
+      var bKeys = [];
+      for (var k in a) { if (a.hasOwnProperty(k)) aKeys.push(k); }
+      for (var k2 in b) { if (b.hasOwnProperty(k2)) bKeys.push(k2); }
+      if (aKeys.length !== bKeys.length) return false;
+      aKeys.sort();
+      bKeys.sort();
+      for (var j = 0; j < aKeys.length; j++) {
+        if (aKeys[j] !== bKeys[j]) return false;
+        if (!deepEqual(a[aKeys[j]], b[bKeys[j]])) return false;
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  function formatValue(v) {
+    if (v === null) return 'null';
+    if (v === undefined) return 'undefined';
+    if (typeof v === 'string') return '"' + v + '"';
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (isArray(v)) {
+      var parts = [];
+      for (var i = 0; i < v.length; i++) {
+        parts.push(formatValue(v[i]));
+      }
+      return '[' + parts.join(', ') + ']';
+    }
+    if (typeof Map !== 'undefined' && v instanceof Map) {
+      var mapParts = [];
+      v.forEach(function(val, key) {
+        mapParts.push(formatValue(key) + ' => ' + formatValue(val));
+      });
+      return 'Map{' + mapParts.join(', ') + '}';
+    }
+    if (typeof v === 'object') {
+      try {
+        if (typeof JSON !== 'undefined') {
+          return JSON.stringify(v);
+        }
+      } catch (e) { /* ignore */ }
+      return String(v);
+    }
+    return String(v);
+  }
+
+  // ---- Test infrastructure ----
+
+  var totalTests = 0;
+  var passedTests = 0;
+  var failedTests = 0;
+  var resultsBody = document.getElementById('results-body');
+  var summaryArea = document.getElementById('summary-area');
+  var fatalArea = document.getElementById('fatal-area');
+  var envArea = document.getElementById('env-area');
+
+  function addResult(methodName, passed, expected, actual, notes) {
+    totalTests++;
+    if (passed) {
+      passedTests++;
+    } else {
+      failedTests++;
+    }
+    var row = document.createElement('tr');
+    var cellMethod = document.createElement('td');
+    cellMethod.appendChild(document.createTextNode(methodName));
+    row.appendChild(cellMethod);
+
+    var cellStatus = document.createElement('td');
+    var statusSpan = document.createElement('span');
+    statusSpan.className = passed ? 'pass' : 'fail';
+    statusSpan.appendChild(document.createTextNode(passed ? 'PASS' : 'FAIL'));
+    cellStatus.appendChild(statusSpan);
+    row.appendChild(cellStatus);
+
+    var cellExpected = document.createElement('td');
+    cellExpected.appendChild(document.createTextNode(expected != null ? formatValue(expected) : ''));
+    row.appendChild(cellExpected);
+
+    var cellActual = document.createElement('td');
+    cellActual.appendChild(document.createTextNode(passed ? formatValue(actual) : (actual != null ? formatValue(actual) : '')));
+    row.appendChild(cellActual);
+
+    var cellNotes = document.createElement('td');
+    var notesSpan = document.createElement('span');
+    notesSpan.className = 'notes';
+    notesSpan.appendChild(document.createTextNode(notes || ''));
+    cellNotes.appendChild(notesSpan);
+    row.appendChild(cellNotes);
+
+    resultsBody.appendChild(row);
+  }
+
+  function safeRun(methodName, expected, testFunction) {
+    var actual;
+    var passed;
+    var notes = '';
+    try {
+      actual = testFunction();
+      passed = deepEqual(expected, actual);
+      if (!passed) {
+        notes = 'Value mismatch';
+      }
+    } catch (e) {
+      passed = false;
+      actual = e.message || String(e);
+      notes = 'Error: ' + (e.message || String(e));
+    }
+    addResult(methodName, passed, expected, actual, notes);
+  }
+
+  // ---- Environment check ----
+
+  function showFatal(msg) {
+    var div = document.createElement('div');
+    div.className = 'error-box';
+    div.appendChild(document.createTextNode(msg));
+    fatalArea.appendChild(div);
+  }
+
+  function showWarning(msg) {
+    var div = document.createElement('div');
+    div.className = 'warn-box';
+    div.appendChild(document.createTextNode(msg));
+    envArea.appendChild(div);
+  }
+
+  // Check JSLinq loaded
+  var JSLinq = (typeof window !== 'undefined' && window.JSLinq) ||
+               (typeof globalThis !== 'undefined' && globalThis.JSLinq);
+
+  if (!JSLinq) {
+    showFatal('FATAL: JSLinq is not defined. The compatibility bundle (dist/compat/jslinq.js) may have failed to load or parse. Check the browser console for errors.');
+    // Don't run tests
+    return;
+  }
+
+  // Check critical runtime features
+  if (typeof Symbol === 'undefined') {
+    showWarning('WARNING: Symbol is not available. Iterator-based methods (where, select, etc.) will likely fail. Consider adding a Symbol polyfill.');
+  }
+  if (typeof Map === 'undefined') {
+    showWarning('WARNING: Map is not available. Methods like groupBy, toMap, distinct may fail. Consider adding a Map polyfill.');
+  }
+  if (typeof Set === 'undefined') {
+    showWarning('WARNING: Set is not available. Distinct, union, intersect, except may fail. Consider adding a Set polyfill.');
+  }
+  if (typeof Array.from === 'undefined') {
+    showWarning('WARNING: Array.from is not available. toArray and toList may fail. Consider adding an Array.from polyfill.');
+  }
+
+  // ---- Run tests ----
+
+  // Static generators
+  safeRun('JSLinq.empty', [], function() {
+    return JSLinq.empty().toArray();
+  });
+
+  safeRun('JSLinq.range', [1, 2, 3, 4, 5], function() {
+    return JSLinq.range(1, 5).toArray();
+  });
+
+  safeRun('JSLinq.repeat', ['a', 'a', 'a'], function() {
+    return JSLinq.repeat('a', 3).toArray();
+  });
+
+  // Filtering & projection
+  safeRun('where', [4, 5], function() {
+    return JSLinq.from([1, 2, 3, 4, 5]).where(function(x) { return x > 3; }).toArray();
+  });
+
+  safeRun('select', [2, 4, 6], function() {
+    return JSLinq.from([1, 2, 3]).select(function(x) { return x * 2; }).toArray();
+  });
+
+  safeRun('selectMany', [1, 2, 3, 4], function() {
+    return JSLinq.from([[1, 2], [3, 4]]).selectMany(function(x) { return x; }).toArray();
+  });
+
+  // Partitioning
+  safeRun('take', [1, 2, 3], function() {
+    return JSLinq.from([1, 2, 3, 4, 5]).take(3).toArray();
+  });
+
+  safeRun('skip', [3, 4, 5], function() {
+    return JSLinq.from([1, 2, 3, 4, 5]).skip(2).toArray();
+  });
+
+  safeRun('takeWhile', [1, 2, 3], function() {
+    return JSLinq.from([1, 2, 3, 4, 1]).takeWhile(function(x) { return x < 4; }).toArray();
+  });
+
+  safeRun('skipWhile', [3, 4, 5], function() {
+    return JSLinq.from([1, 2, 3, 4, 5]).skipWhile(function(x) { return x < 3; }).toArray();
+  });
+
+  // Ordering
+  safeRun('orderBy', [1, 1, 3, 4, 5], function() {
+    return JSLinq.from([3, 1, 4, 1, 5]).orderBy(function(x) { return x; }).toArray();
+  });
+
+  safeRun('orderByDescending', [3, 2, 1], function() {
+    return JSLinq.from([1, 3, 2]).orderByDescending(function(x) { return x; }).toArray();
+  });
+
+  safeRun('thenBy', [{a: 1, b: 1}, {a: 1, b: 3}, {a: 2, b: 0}], function() {
+    return JSLinq.from([{a: 1, b: 3}, {a: 1, b: 1}, {a: 2, b: 0}])
+      .orderBy(function(x) { return x.a; })
+      .thenBy(function(x) { return x.b; })
+      .toArray();
+  });
+
+  safeRun('thenByDescending', [{a: 1, b: 3}, {a: 1, b: 1}, {a: 2, b: 0}], function() {
+    return JSLinq.from([{a: 1, b: 3}, {a: 1, b: 1}, {a: 2, b: 0}])
+      .orderBy(function(x) { return x.a; })
+      .thenByDescending(function(x) { return x.b; })
+      .toArray();
+  });
+
+  // Grouping
+  safeRun('groupBy', [{key: 1, values: [1, 1]}, {key: 2, values: [2, 2]}], function() {
+    var groups = JSLinq.from([1, 2, 1, 2]).groupBy(function(x) { return x; }).toArray();
+    var result = [];
+    for (var i = 0; i < groups.length; i++) {
+      result.push({key: groups[i].key, values: groups[i].toArray()});
+    }
+    return result;
+  });
+
+  // Set operations
+  safeRun('distinct', [1, 2, 3], function() {
+    return JSLinq.from([1, 2, 2, 3, 3, 3]).distinct().toArray();
+  });
+
+  safeRun('union', [1, 2, 3], function() {
+    return JSLinq.from([1, 2]).union([2, 3]).toArray();
+  });
+
+  safeRun('intersect', [2, 3], function() {
+    return JSLinq.from([1, 2, 3]).intersect([2, 3, 4]).toArray();
+  });
+
+  safeRun('except', [1, 4], function() {
+    return JSLinq.from([1, 2, 3, 4]).except([2, 3]).toArray();
+  });
+
+  // Concatenation
+  safeRun('concat', [1, 2, 3, 4], function() {
+    return JSLinq.from([1, 2]).concat([3, 4]).toArray();
+  });
+
+  safeRun('append', [1, 2, 3], function() {
+    return JSLinq.from([1, 2]).append(3).toArray();
+  });
+
+  safeRun('prepend', [1, 2, 3], function() {
+    return JSLinq.from([2, 3]).prepend(1).toArray();
+  });
+
+  safeRun('reverse', [3, 2, 1], function() {
+    return JSLinq.from([1, 2, 3]).reverse().toArray();
+  });
+
+  // Aggregation
+  safeRun('count', 3, function() {
+    return JSLinq.from([1, 2, 3]).count();
+  });
+
+  safeRun('any', true, function() {
+    return JSLinq.from([1, 2, 3]).any(function(x) { return x > 2; });
+  });
+
+  safeRun('all', true, function() {
+    return JSLinq.from([2, 4, 6]).all(function(x) { return x % 2 === 0; });
+  });
+
+  // Element access
+  safeRun('first', 10, function() {
+    return JSLinq.from([10, 20, 30]).first();
+  });
+
+  safeRun('firstOrDefault (empty)', 99, function() {
+    return JSLinq.from([]).firstOrDefault(99);
+  });
+
+  safeRun('last', 30, function() {
+    return JSLinq.from([10, 20, 30]).last();
+  });
+
+  safeRun('lastOrDefault (empty)', 99, function() {
+    return JSLinq.from([]).lastOrDefault(99);
+  });
+
+  safeRun('single', 5, function() {
+    return JSLinq.from([5]).single();
+  });
+
+  safeRun('singleOrDefault (empty)', 99, function() {
+    return JSLinq.from([]).singleOrDefault(99);
+  });
+
+  safeRun('elementAt', 20, function() {
+    return JSLinq.from([10, 20, 30]).elementAt(1);
+  });
+
+  safeRun('elementAtOrDefault (out of range)', -1, function() {
+    return JSLinq.from([10, 20]).elementAtOrDefault(5, -1);
+  });
+
+  safeRun('contains', true, function() {
+    return JSLinq.from([1, 2, 3]).contains(2);
+  });
+
+  safeRun('aggregate', 10, function() {
+    return JSLinq.from([1, 2, 3, 4]).aggregate(0, function(acc, x) { return acc + x; });
+  });
+
+  safeRun('sum', 10, function() {
+    return JSLinq.from([1, 2, 3, 4]).sum();
+  });
+
+  safeRun('min', 1, function() {
+    return JSLinq.from([3, 1, 4, 1, 5]).min();
+  });
+
+  safeRun('max', 5, function() {
+    return JSLinq.from([3, 1, 4, 1, 5]).max();
+  });
+
+  safeRun('average', 4, function() {
+    return JSLinq.from([2, 4, 6]).average();
+  });
+
+  // Conversion
+  safeRun('toArray', [1, 2, 3], function() {
+    return JSLinq.from([1, 2, 3]).toArray();
+  });
+
+  safeRun('toList', [1, 2, 3], function() {
+    return JSLinq.from([1, 2, 3]).toList();
+  });
+
+  safeRun('toMap', [['a', 1], ['b', 2]], function() {
+    var map = JSLinq.from([{k: 'a', v: 1}, {k: 'b', v: 2}])
+      .toMap(function(x) { return x.k; }, function(x) { return x.v; });
+    var result = [];
+    map.forEach(function(v, k) { result.push([k, v]); });
+    result.sort(function(a, b) { return a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0); });
+    return result;
+  });
+
+  safeRun('defaultIfEmpty', [42], function() {
+    return JSLinq.from([]).defaultIfEmpty(42).toArray();
+  });
+
+  // ---- Summary ----
+
+  var now = new Date();
+  var dateStr = now.getFullYear() + '-' +
+    ('0' + (now.getMonth() + 1)).slice(-2) + '-' +
+    ('0' + now.getDate()).slice(-2) + ' ' +
+    ('0' + now.getHours()).slice(-2) + ':' +
+    ('0' + now.getMinutes()).slice(-2) + ':' +
+    ('0' + now.getSeconds()).slice(-2);
+
+  var ua = 'Unknown';
+  try {
+    ua = navigator.userAgent;
+  } catch (e) { /* ignore */ }
+
+  var summaryHtml = '<table class="summary-table">' +
+    '<tr><th>Metric</th><th>Value</th></tr>' +
+    '<tr><td>Total tests</td><td>' + totalTests + '</td></tr>' +
+    '<tr><td>Passed</td><td style="color:#1a7a1a;font-weight:bold">' + passedTests + '</td></tr>' +
+    '<tr><td>Failed</td><td style="color:#c00;font-weight:bold">' + failedTests + '</td></tr>' +
+    '<tr><td>Browser user agent</td><td style="font-size:12px;word-break:break-all">' + ua + '</td></tr>' +
+    '<tr><td>Date/time</td><td>' + dateStr + '</td></tr>' +
+    '</table>';
+
+  summaryArea.innerHTML = summaryHtml;
+
+})();
+</script>
+
+</body>
+</html>

@@ -7,6 +7,7 @@
 - [Core Concepts](#core-concepts)
 - [API Reference](#api-reference)
 - [Differences from .NET LINQ](#differences-from-net-linq)
+- [Browser Compatibility Tester](#browser-compatibility-tester)
 - [Compatibility Notes](#compatibility-notes)
 
 ## Overview
@@ -18,11 +19,11 @@ JSLinq is a JavaScript library that brings LINQ-style query operations to JavaSc
 ### npm (modern ESM)
 
 ```bash
-npm install jslinq
+npm install @afrowave/jslinq
 ```
 
 ```js
-import { JSLinq } from 'jslinq';
+import { JSLinq } from '@afrowave/jslinq';
 ```
 
 ### Browser (compatibility build)
@@ -366,6 +367,26 @@ const map = items.toMap(x => x.id, x => x.name);
 - `min`/`max` use `<` and `>` operators for comparison, which differs from .NET's `Comparer<T>.Default`. For mixed-type sequences, string coercion may produce unexpected results.
 - `sum`/`min`/`max`/`average` accept any `Enumerable<T>` regardless of `T`; calling them on non-numeric sequences produces `NaN` or throws. Use `select(Number)` to convert first.
 - The browser compatibility build is a single IIFE file exposed as `window.JSLinq`. It is not a CJS module and cannot be `require()`d. This package is ESM-only for npm consumers.
+
+## Browser Compatibility Tester
+
+After cloning the repository and running:
+
+```bash
+npm install
+npm run build
+```
+
+open:
+
+```text
+examples/compatibility/index.html
+```
+
+in the browser you want to test.
+
+The page runs small runtime checks against the generated browser bundle and reports
+which JSLinq methods work in that browser.
 
 ## Compatibility Notes
 
